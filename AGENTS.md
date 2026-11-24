@@ -28,10 +28,11 @@ the maintainer.
 - Build and test from an activated `tolteca_deploy` development location, as
   `README.md` "Development" describes
   (`spack -e "$TOLTECA_CPP_ENV" install --test=root --overwrite tula`). The
-  component gates run from `tula_cmake` with `just`.
+  component gate runs from `tula_cmake` with `just tula-matrix`.
 - A new component needs its variant, its `requires()` edges in the recipe,
   the matching `tula_require_module()` checks and `find_dependency` calls,
-  a behavior test, and a gate case in `tula_cmake`.
+  a behavior test, an installed consumer, and its row and case in
+  `tests/components.yaml`.
 - Follow the `tolteca-coding-guideline` skill for names, terms and
   docstrings, and the `design-records` skill for `design/`. The skills are in
   [`tolteca_agent`](https://github.com/toltec-astro/tolteca_helpdesk/tree/main/src/tolteca_agent/data/skills).

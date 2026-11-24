@@ -31,5 +31,5 @@ checkout as a development source:
 spack -e "$TOLTECA_CPP_ENV" install --test=root --overwrite tula
 ```
 
-The component gates (`just tula-component-matrix` and the other
-`tula-*-matrix` recipes) run from the sibling `tula_cmake` checkout.
+The component gate (`just tula-matrix`) runs from the sibling `tula_cmake`
+checkout, with the cases in `tests/components.yaml`.

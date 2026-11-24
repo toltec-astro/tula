@@ -1,0 +1,93 @@
+# Tula components and the cases of TulaCMake's `just tula-matrix` gate.
+#
+# components: each component's required components and the Spack packages it
+#   adds directly to a closure (its adapter and the library it wraps). Keep
+#   this in line with the recipe's `requires()` and `depends_on()` edges and
+#   with `design/spec.md` "Components". The gate expects each listed package
+#   in a case exactly when its component is in the case's closure.
+# cases: one installed `tula` root each. `components` are the root's variants;
+#   `openmp` adds `+openmp`; `consumers` are projects under this repository,
+#   configured against the install and run with `ctest`; `cache` passes cache
+#   variables to them.
+
+components:
+  core:
+    requires: []
+    packages: []
+  logging:
+    requires: []
+    packages: [tula-logging, fmt, spdlog]
+  yaml:
+    requires: [logging]
+    packages: [tula-yaml-cpp, yaml-cpp]
+  eigen:
+    requires: [logging]
+    packages: [tula-eigen3, eigen]
+  ecsv:
+    requires: [logging, yaml, eigen]
+    packages: [tula-csv-parser]
+  perflibs:
+    requires: []
+    packages: [tula-perflibs]
+  enum:
+    requires: [logging]
+    packages: [tula-bitmask, tula-meta-enum]
+  cli:
+    requires: [logging, enum]
+    packages: [tula-clipp]
+  netcdf:
+    requires: [eigen]
+    packages: [tula-netcdf-cxx4, netcdf-cxx4]
+  grppi:
+    requires: [logging, enum, perflibs]
+    packages: [tula-grppi]
+  fitting:
+    requires: [logging, eigen]
+    packages: [ceres-solver]
+
+cases:
+  core:
+    components: []
+    consumers: [tests/core_consumer]
+  logging:
+    components: [logging]
+    consumers: [tests/logging_consumer]
+  yaml:
+    components: [yaml]
+    consumers: [tests/yaml_consumer]
+  eigen:
+    components: [eigen]
+    consumers: [tests/eigen_consumer]
+  ecsv:
+    components: [ecsv]
+    consumers: [examples/ecsv_reader]
+  perflibs_openmp:
+    components: [perflibs]
+    openmp: true
+    consumers: [tests/perflibs_consumer]
+    cache: {EXPECT_OPENMP: "1"}
+  perflibs_no_openmp:
+    components: [perflibs]
+    consumers: [tests/perflibs_consumer]
+    cache: {EXPECT_OPENMP: "0"}
+  enum:
+    components: [enum]
+    consumers: [tests/enum_consumer]
+  cli:
+    components: [cli]
+    consumers: [tests/cli_consumer]
+  netcdf:
+    components: [netcdf]
+    consumers: [tests/netcdf_consumer]
+  grppi_openmp:
+    components: [grppi]
+    openmp: true
+    consumers: [tests/grppi_consumer]
+    cache: {EXPECT_OPENMP: "1"}
+  grppi_no_openmp:
+    components: [grppi]
+    consumers: [tests/grppi_consumer]
+    cache: {EXPECT_OPENMP: "0"}
+  fitting:
+    components: [fitting]
+    consumers: [tests/fitting_consumer]

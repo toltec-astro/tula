@@ -60,9 +60,14 @@ requirements. All components are header-only interface targets.
 
 `tests/CMakeLists.txt` adds a behavior test for each enabled component
 (`tula_add_behavior_test`), so a build runs the tests of its own closure. The
-recipe's `check` fails when a build configures no test. The
-`*_consumer/` and `missing_component/` projects are configured against the
-installed package by the TulaCMake gates.
+recipe's `check` fails when a build configures no test.
+
+`tests/components.yaml` lists each component's required components and the
+Spack packages it adds, and the cases of TulaCMake's `tula-matrix` gate. The
+gate builds each case's `tula` root, compares its concrete graph with the
+declared closure, and configures the case's `*_consumer/` projects and
+`missing_component/` (with a component outside the closure) against the
+installed package.
 
 With `ecsv`, the build also compiles `examples/ecsv_reader` and adds
 `tula::ecsv_reader_real_tunes`, which reads real tune reports under
