@@ -13,44 +13,12 @@ include(GNUInstallDirs)
 
 find_package(TulaCMake 3 CONFIG REQUIRED)
 
-option(TULA_ENABLE_LOGGING "Enable logging and formatting" OFF)
-option(TULA_ENABLE_YAML "Enable YAML-backed configuration" OFF)
-option(TULA_ENABLE_ECSV "Enable complete ECSV typed-table support" OFF)
-option(TULA_ENABLE_EIGEN "Enable Eigen helpers" OFF)
-option(TULA_ENABLE_NETCDF "Enable NetCDF C++ helpers" OFF)
-option(TULA_ENABLE_ENUM "Enable reflected enums and typed flags" OFF)
-option(TULA_ENABLE_CLI "Enable command-line construction" OFF)
-option(TULA_ENABLE_PERFLIBS "Enable Threads and optional OpenMP" OFF)
 option(TULA_ENABLE_OPENMP "Expose OpenMP through perflibs and GrPPI" OFF)
-option(TULA_ENABLE_GRPPI "Enable parallel-pattern helpers" OFF)
-option(TULA_ENABLE_FITTING "Enable Ceres-backed fitting helpers" OFF)
-
-macro(tula_require_module parent child)
-    if(TULA_ENABLE_${parent} AND NOT TULA_ENABLE_${child})
-        message(
-            FATAL_ERROR
-            "TULA_ENABLE_${parent} requires TULA_ENABLE_${child}"
-        )
-    endif()
-endmacro()
-
-tula_require_module(ECSV LOGGING)
-tula_require_module(ECSV YAML)
-tula_require_module(ECSV EIGEN)
-tula_require_module(YAML LOGGING)
-tula_require_module(EIGEN LOGGING)
-tula_require_module(NETCDF EIGEN)
-tula_require_module(ENUM LOGGING)
-tula_require_module(CLI LOGGING)
-tula_require_module(CLI ENUM)
-tula_require_module(OPENMP PERFLIBS)
-tula_require_module(GRPPI LOGGING)
-tula_require_module(GRPPI ENUM)
-tula_require_module(GRPPI PERFLIBS)
-tula_require_module(FITTING LOGGING)
-tula_require_module(FITTING EIGEN)
 
 set(tula_export_targets)
+set(tula_components core)
+set(TULA_CONFIG_DEPENDENCIES "")
+set(TULA_COMPONENT_REQUIREMENTS "{}")
 
 add_library(tula_core INTERFACE)
 add_library(tula::core ALIAS tula_core)
@@ -62,18 +30,141 @@ target_include_directories(
         "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
         "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>"
 )
+list(APPEND tula_export_targets tula_core)
 
-set(TULA_HAS_LOGGING "${TULA_ENABLE_LOGGING}")
-set(TULA_HAS_YAML "${TULA_ENABLE_YAML}")
-set(TULA_HAS_ECSV "${TULA_ENABLE_ECSV}")
-set(TULA_HAS_EIGEN "${TULA_ENABLE_EIGEN}")
-set(TULA_HAS_NETCDF "${TULA_ENABLE_NETCDF}")
-set(TULA_HAS_ENUM "${TULA_ENABLE_ENUM}")
-set(TULA_HAS_CLI "${TULA_ENABLE_CLI}")
-set(TULA_HAS_PERFLIBS "${TULA_ENABLE_PERFLIBS}")
+# Declare a component: its option, the components it requires, the packages
+# it finds and the targets it links. Each component is declared after the
+# components it requires. The declaration is the only statement of the
+# component's requirements in CMake: it checks them, links them, adds the
+# package lookups to the installed tulaConfig.cmake, and records the enabled
+# component's requirements in the installed tulaComponents.json.
+function(tula_component name)
+    cmake_parse_arguments(
+        PARSE_ARGV 1 component "" "DESCRIPTION" "REQUIRES;PACKAGES;LINKS"
+    )
+    string(TOUPPER "${name}" upper)
+    option(TULA_ENABLE_${upper} "${component_DESCRIPTION}" OFF)
+    set(TULA_HAS_${upper} "${TULA_ENABLE_${upper}}" PARENT_SCOPE)
+    set(tula_components ${tula_components} ${name} PARENT_SCOPE)
+    if(NOT TULA_ENABLE_${upper})
+        return()
+    endif()
+
+    set(links tula::core)
+    set(requires_json "[]")
+    foreach(required IN LISTS component_REQUIRES)
+        string(TOUPPER "${required}" required_upper)
+        if(NOT TULA_ENABLE_${required_upper})
+            message(
+                FATAL_ERROR
+                "TULA_ENABLE_${upper} requires TULA_ENABLE_${required_upper}"
+            )
+        endif()
+        list(APPEND links "tula::${required}")
+        string(JSON index LENGTH "${requires_json}")
+        string(JSON requires_json SET "${requires_json}" ${index} "\"${required}\"")
+    endforeach()
+
+    set(dependencies "${TULA_CONFIG_DEPENDENCIES}")
+    foreach(package IN LISTS component_PACKAGES)
+        separate_arguments(package_args UNIX_COMMAND "${package}")
+        find_package(${package_args} CONFIG REQUIRED)
+        string(APPEND dependencies "find_dependency(${package} CONFIG)\n")
+    endforeach()
+    set(TULA_CONFIG_DEPENDENCIES "${dependencies}" PARENT_SCOPE)
+
+    add_library("tula_${name}" INTERFACE)
+    add_library("tula::${name}" ALIAS "tula_${name}")
+    set_target_properties("tula_${name}" PROPERTIES EXPORT_NAME "${name}")
+    target_link_libraries(
+        "tula_${name}"
+        INTERFACE ${links} ${component_LINKS}
+    )
+    set(tula_export_targets ${tula_export_targets} "tula_${name}" PARENT_SCOPE)
+
+    string(
+        JSON requirements
+        SET "${TULA_COMPONENT_REQUIREMENTS}" "${name}" "${requires_json}"
+    )
+    set(TULA_COMPONENT_REQUIREMENTS "${requirements}" PARENT_SCOPE)
+endfunction()
+
+tula_component(
+    logging
+    DESCRIPTION "Enable logging and formatting"
+    PACKAGES TulaLogging
+    LINKS tula_deps::logging
+)
+tula_component(
+    perflibs
+    DESCRIPTION "Enable Threads and optional OpenMP"
+    PACKAGES TulaPerflibs
+    LINKS tula_deps::perflibs
+)
+tula_component(
+    eigen
+    DESCRIPTION "Enable Eigen helpers"
+    REQUIRES logging
+    PACKAGES TulaEigen3
+    LINKS tula_deps::eigen3
+)
+tula_component(
+    yaml
+    DESCRIPTION "Enable YAML-backed configuration"
+    REQUIRES logging
+    PACKAGES TulaYamlCpp
+    LINKS tula_deps::yaml_cpp
+)
+tula_component(
+    enum
+    DESCRIPTION "Enable reflected enums and typed flags"
+    REQUIRES logging
+    PACKAGES TulaBitmask TulaMetaEnum
+    LINKS tula_deps::bitmask tula_deps::meta_enum
+)
+tula_component(
+    ecsv
+    DESCRIPTION "Enable complete ECSV typed-table support"
+    REQUIRES logging yaml eigen
+    PACKAGES TulaCsvParser
+    LINKS tula_deps::csv_parser
+)
+tula_component(
+    netcdf
+    DESCRIPTION "Enable NetCDF C++ helpers"
+    REQUIRES eigen
+    PACKAGES TulaNetcdfCxx4
+    LINKS tula_deps::netcdf_cxx4
+)
+tula_component(
+    cli
+    DESCRIPTION "Enable command-line construction"
+    REQUIRES logging enum
+    PACKAGES TulaClipp
+    LINKS tula_deps::clipp
+)
+tula_component(
+    grppi
+    DESCRIPTION "Enable parallel-pattern helpers"
+    REQUIRES logging enum perflibs
+    PACKAGES TulaGrppi
+    LINKS tula_deps::grppi
+)
+tula_component(
+    fitting
+    DESCRIPTION "Enable Ceres-backed fitting helpers"
+    REQUIRES logging eigen
+    PACKAGES "Ceres 2.2"
+    LINKS Ceres::ceres
+)
+
+if(TULA_ENABLE_OPENMP AND NOT TULA_ENABLE_PERFLIBS)
+    message(FATAL_ERROR "TULA_ENABLE_OPENMP requires TULA_ENABLE_PERFLIBS")
+endif()
 set(TULA_HAS_OPENMP "${TULA_ENABLE_OPENMP}")
-set(TULA_HAS_GRPPI "${TULA_ENABLE_GRPPI}")
-set(TULA_HAS_FITTING "${TULA_ENABLE_FITTING}")
+if(TULA_ENABLE_GRPPI AND TULA_ENABLE_OPENMP)
+    target_compile_definitions(tula_grppi INTERFACE GRPPI_OMP)
+endif()
 
 tula_cmake_generate_config_header(
     TARGET tula_core
@@ -93,108 +184,6 @@ tula_cmake_generate_version_header(
     PACKAGE_SPEC "${TULA_PACKAGE_SPEC}"
     DAG_HASH "${TULA_DAG_HASH}"
 )
-list(APPEND tula_export_targets tula_core)
-
-macro(tula_add_module name)
-    add_library("tula_${name}" INTERFACE)
-    add_library("tula::${name}" ALIAS "tula_${name}")
-    set_target_properties(
-        "tula_${name}"
-        PROPERTIES EXPORT_NAME "${name}"
-    )
-    target_link_libraries(
-        "tula_${name}"
-        INTERFACE
-            tula::core
-            ${ARGN}
-    )
-    list(APPEND tula_export_targets "tula_${name}")
-endmacro()
-
-if(TULA_ENABLE_LOGGING)
-    find_package(TulaLogging CONFIG REQUIRED)
-    tula_add_module(logging tula_deps::logging)
-endif()
-
-if(TULA_ENABLE_PERFLIBS)
-    find_package(TulaPerflibs CONFIG REQUIRED)
-    tula_add_module(perflibs tula_deps::perflibs)
-endif()
-
-if(TULA_ENABLE_EIGEN)
-    find_package(TulaEigen3 CONFIG REQUIRED)
-    tula_add_module(eigen tula::logging tula_deps::eigen3)
-endif()
-
-if(TULA_ENABLE_YAML)
-    find_package(TulaYamlCpp CONFIG REQUIRED)
-    tula_add_module(yaml tula::logging tula_deps::yaml_cpp)
-endif()
-
-if(TULA_ENABLE_ENUM)
-    find_package(TulaBitmask CONFIG REQUIRED)
-    find_package(TulaMetaEnum CONFIG REQUIRED)
-    tula_add_module(
-        enum
-        tula::logging
-        tula_deps::bitmask
-        tula_deps::meta_enum
-    )
-endif()
-
-if(TULA_ENABLE_ECSV)
-    find_package(TulaCsvParser CONFIG REQUIRED)
-    tula_add_module(
-        ecsv
-        tula::logging
-        tula::yaml
-        tula::eigen
-        tula_deps::csv_parser
-    )
-endif()
-
-if(TULA_ENABLE_NETCDF)
-    find_package(TulaNetcdfCxx4 CONFIG REQUIRED)
-    tula_add_module(
-        netcdf
-        tula::eigen
-        tula_deps::netcdf_cxx4
-    )
-endif()
-
-if(TULA_ENABLE_CLI)
-    find_package(TulaClipp CONFIG REQUIRED)
-    tula_add_module(
-        cli
-        tula::logging
-        tula::enum
-        tula_deps::clipp
-    )
-endif()
-
-if(TULA_ENABLE_GRPPI)
-    find_package(TulaGrppi CONFIG REQUIRED)
-    tula_add_module(
-        grppi
-        tula::logging
-        tula::enum
-        tula::perflibs
-        tula_deps::grppi
-    )
-    if(TULA_ENABLE_OPENMP)
-        target_compile_definitions(tula_grppi INTERFACE GRPPI_OMP)
-    endif()
-endif()
-
-if(TULA_ENABLE_FITTING)
-    find_package(Ceres 2.2 CONFIG REQUIRED)
-    tula_add_module(
-        fitting
-        tula::logging
-        tula::eigen
-        Ceres::ceres
-    )
-endif()
 
 install(
     DIRECTORY include/
@@ -215,6 +204,14 @@ tula_cmake_install_package(
     VERSION "${PROJECT_VERSION}"
     TARGETS ${tula_export_targets}
     CONFIG_TEMPLATE "${CMAKE_CURRENT_SOURCE_DIR}/cmake/tulaConfig.cmake.in"
+)
+file(
+    WRITE "${CMAKE_CURRENT_BINARY_DIR}/tulaComponents.json"
+    "${TULA_COMPONENT_REQUIREMENTS}\n"
+)
+install(
+    FILES "${CMAKE_CURRENT_BINARY_DIR}/tulaComponents.json"
+    DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/tula"
 )
 
 option(

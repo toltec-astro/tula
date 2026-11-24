@@ -32,4 +32,4 @@ spack -e "$TOLTECA_CPP_ENV" install --test=root --overwrite tula
 ```
 
 The component gate (`just tula-matrix`) runs from the sibling `tula_cmake`
-checkout, with the cases in `tests/components.yaml`.
+checkout, one case per component consumer in `tests/`.

@@ -29,10 +29,10 @@ the maintainer.
   `README.md` "Development" describes
   (`spack -e "$TOLTECA_CPP_ENV" install --test=root --overwrite tula`). The
   component gate runs from `tula_cmake` with `just tula-matrix`.
-- A new component needs its variant, its `requires()` edges in the recipe,
-  the matching `tula_require_module()` checks and `find_dependency` calls,
-  a behavior test, an installed consumer, and its row and case in
-  `tests/components.yaml`.
+- A new component needs its variant and `requires()` edges in the recipe,
+  a `tula_component()` call in `CMakeLists.txt` with the same requirements,
+  a behavior test, and an installed consumer `tests/<component>_consumer/`,
+  which makes it a `tula-matrix` case.
 - Follow the `tolteca-coding-guideline` skill for names, terms and
   docstrings, and the `design-records` skill for `design/`. The skills are in
   [`tolteca_agent`](https://github.com/toltec-astro/tolteca_helpdesk/tree/main/src/tolteca_agent/data/skills).

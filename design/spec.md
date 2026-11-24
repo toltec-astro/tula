@@ -90,7 +90,7 @@ parameter, loss and solver setup in each model.
 - **TulaCMake** owns the CMake conventions, the shared adapters
   (`tula_deps::logging`, `yaml_cpp`, `eigen3`, `csv_parser`, `perflibs`,
   `netcdf_cxx4`) and the `tula-matrix` gate that verifies each component
-  closure from the cases Tula declares. Tula's own recipe repository holds the adapters that only Tula
+  closure. Tula's own recipe repository holds the adapters that only Tula
   components use: `tula-bitmask`, `tula-meta-enum`, `tula-clipp`,
   `tula-grppi`. The version header records artifact identity only.
 - **Kidscpp, Citlali** request the components they use with

@@ -18,32 +18,46 @@ tula/
 
 ## Component wiring
 
-The same component edges are stated twice, at two stages:
+The component requirements are stated twice, once per tool, because Spack
+needs them before it has the source and a plain CMake build needs them
+without Spack:
 
 | Stage | Where | Effect |
 | --- | --- | --- |
 | Concretization | recipe `requires("+<child>", when="+<parent>")` | Spack rejects an inconsistent variant set before any build |
-| Configuration | `tula_require_module(<PARENT> <CHILD>)` in `CMakeLists.txt` | a plain CMake build with inconsistent options fails |
+| Configuration | `tula_component(<name> REQUIRES ... PACKAGES ... LINKS ...)` in `CMakeLists.txt` | a plain CMake build with inconsistent options fails |
 
 The recipe maps each variant to `TULA_ENABLE_<COMPONENT>` with
 `define_from_variant`, and adds `depends_on` edges only `when` the variant is
 on, so a disabled component brings no dependency into the graph.
 
-`tula_add_module(<name> <requirements>...)` creates the interface library
-`tula_<name>`, exports it as `tula::<name>`, and links `tula::core` plus the
-requirements. All components are header-only interface targets.
+In CMake, one `tula_component()` call per component is the only statement of
+its requirements. It declares the option and the `TULA_HAS_<COMPONENT>` value,
+checks the required components, finds the packages, creates the interface
+library `tula_<name>` (exported as `tula::<name>`, linking `tula::core`, the
+required components and the listed targets), adds the package lookups to the
+installed configuration, and records the enabled component's requirements.
+Components are declared after the components they require. All components
+are header-only interface targets.
+
+TulaCMake's `tula-matrix` gate compares the two statements: Spack's enabled
+variants for `tula+<component>` must equal the closure recorded in the
+installed `tulaComponents.json`.
 
 ## Installed package
 
 `tulaConfig.cmake` is configured with the enabled options:
 
-1. it calls `find_dependency` for the adapter packages (and Ceres) of the
-   enabled components only;
+1. it calls `find_dependency` for the packages of the enabled components
+   only, as their `tula_component()` calls list them;
 2. includes `tulaTargets.cmake`;
 3. sets `tula_<component>_FOUND` for each exported `tula::<component>`
    target;
 4. calls `check_required_components(tula)`, so a missing requested component
    sets `tula_FOUND` to false.
+
+`tulaComponents.json`, installed beside it, maps each enabled component to
+the components it requires directly.
 
 ## Generated headers
 
@@ -62,12 +76,14 @@ requirements. All components are header-only interface targets.
 (`tula_add_behavior_test`), so a build runs the tests of its own closure. The
 recipe's `check` fails when a build configures no test.
 
-`tests/components.yaml` lists each component's required components and the
-Spack packages it adds, and the cases of TulaCMake's `tula-matrix` gate. The
-gate builds each case's `tula` root, compares its concrete graph with the
-declared closure, and configures the case's `*_consumer/` projects and
-`missing_component/` (with a component outside the closure) against the
-installed package.
+Each component has an installed consumer, `tests/<component>_consumer/`
+(`core` too); TulaCMake's `tula-matrix` gate runs one case per consumer. It
+installs `tula+<component>` alone, so the recipe's `requires()` edges are the
+only source of the other enabled components: an edge the recipe lacks fails
+the component's `tula_component()` check, and an edge only the recipe has
+fails the comparison with `tulaComponents.json`. It also
+configures `missing_component/` with a component the install lacks, and checks
+that a core-only `tula` has no library dependency.
 
 With `ecsv`, the build also compiles `examples/ecsv_reader` and adds
 `tula::ecsv_reader_real_tunes`, which reads real tune reports under
