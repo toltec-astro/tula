@@ -10,7 +10,8 @@ the root ``tula+<component>`` with the package tests, then checks:
 - Spack's enabled variants equal the closure that Tula's CMake records in the
   installed ``tulaComponents.json`` (the recipe's ``requires()`` and the
   ``tula_component()`` calls agree);
-- the consumer builds and runs against the install;
+- the consumer builds and runs against the install, outside Spack's build
+  environment, and every package it finds is in the case's environment;
 - requesting a component the install lacks fails ``find_package``;
 - a core-only Tula has no library dependency.
 
@@ -115,9 +116,13 @@ class Runner:
             msg = f"activate a development location first ({error.args[0]} unset)"
             raise TestError(msg) from None
 
-    def _run(self, *args: str, check: bool = True) -> subprocess.CompletedProcess:
+    def _run(
+        self, *args: str, check: bool = True, env: dict[str, str] | None = None
+    ) -> subprocess.CompletedProcess:
         print("+", " ".join(args), flush=True)
-        result = subprocess.run(args, text=True, capture_output=True, check=False)
+        result = subprocess.run(
+            args, text=True, capture_output=True, check=False, env=env
+        )
         sys.stdout.write(result.stdout)
         sys.stderr.write(result.stderr)
         if check and result.returncode != 0:
@@ -175,36 +180,54 @@ class Runner:
             )
         print(f"requirements {sorted(closure)}: recipe and CMake agree", flush=True)
 
+    def configure_consumer(
+        self, environment: Path, prefix: Path, source: Path, build: Path, *defines: str
+    ) -> subprocess.CompletedProcess:
+        """Configure a consumer of the install outside Spack's build environment.
+
+        The consumer gets the compiler Spack uses and only the install as
+        prefix, without the caller's ``CMAKE_PREFIX_PATH`` and
+        ``PKG_CONFIG_PATH``. Its configure step fails if it finds a package
+        outside the case environment's prefixes.
+        """
+        cxx = self._spack(
+            environment, "build-env", "tula", "--", "printenv", "SPACK_CXX"
+        )
+        prefixes = self._spack(environment, "find", "--format", "{prefix}")
+        env = dict(os.environ)
+        env.pop("CMAKE_PREFIX_PATH", None)
+        env.pop("PKG_CONFIG_PATH", None)
+        return self._run(
+            "cmake", "--fresh", "-S", str(source), "-B", str(build),
+            "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
+            f"-DCMAKE_CXX_COMPILER={cxx.stdout.strip()}",
+            f"-DCMAKE_PREFIX_PATH={prefix}",
+            f"-DCMAKE_PROJECT_INCLUDE={self.tula / 'tests/check_packages_found.cmake'}",
+            f"-DPACKAGE_PREFIXES_ALLOWED={';'.join(prefixes.stdout.splitlines())}",
+            *defines,
+            check=False, env=env,
+        )  # fmt: skip
+
     def build_consumer(self, environment: Path, case: Case, prefix: Path) -> None:
         source = self.tula / "tests" / f"{case.component}_consumer"
         build = self.build / "consumers" / case.name
         defines = [f"-D{k}={v}" for k, v in case.cache.items()]
-        env = ("build-env", "tula", "--")
-        self._spack(
-            environment, *env,
-            "cmake", "--fresh", "-S", str(source), "-B", str(build),
-            "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
-            f"-DCMAKE_PREFIX_PATH={prefix}", *defines,
-        )  # fmt: skip
-        self._spack(environment, *env, "cmake", "--build", str(build), "--parallel")
-        self._spack(
-            environment, *env, "ctest", "--test-dir", str(build), "--output-on-failure"
-        )
+        result = self.configure_consumer(environment, prefix, source, build, *defines)
+        if result.returncode != 0:
+            raise TestError(f"case {case.name}: configuring the consumer failed")
+        self._run("cmake", "--build", str(build), "--parallel")
+        self._run("ctest", "--test-dir", str(build), "--output-on-failure")
 
     def check_missing_component(
         self, environment: Path, case: Case, graph: Graph, prefix: Path
     ) -> None:
         """Requesting a component the install lacks fails ``find_package``."""
         missing = next(c for c in graph.components if not graph.variants[c])
-        result = self._spack(
-            environment, "build-env", "tula", "--",
-            "cmake", "--fresh",
-            "-S", str(self.tula / "tests/missing_component"),
-            "-B", str(self.build / "consumers" / case.name / "missing"),
-            "-G", "Ninja",
-            f"-DCMAKE_PREFIX_PATH={prefix}",
+        result = self.configure_consumer(
+            environment, prefix,
+            self.tula / "tests/missing_component",
+            self.build / "consumers" / case.name / "missing",
             f"-DTULA_MISSING_COMPONENT={missing}",
-            check=False,
         )  # fmt: skip
         if result.returncode == 0:
             raise TestError(f"case {case.name}: find_package accepted {missing}")
