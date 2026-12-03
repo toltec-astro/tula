@@ -6,7 +6,7 @@ parallel execution, and fitting. Kidscpp, Citlali and affiliated packages
 (Tlaloc) use it. It is an installed CMake package built by its Spack recipe.
 
 Tula follows the TulaCMake specification for CMake conventions, dependency
-adapters, Spack recipes and acceptance gates (`tula_cmake/design/spec.md`).
+adapters and Spack recipes (`tula_cmake/design/spec.md`).
 This specification states only what Tula adds.
 
 Domains, in documentation-chapter order:
@@ -87,12 +87,13 @@ parameter, loss and solver setup in each model.
 
 ## Handoffs
 
-- **TulaCMake** owns the CMake conventions, the shared adapters
+- **TulaCMake** owns the CMake conventions and the shared adapters
   (`tula_deps::logging`, `yaml_cpp`, `eigen3`, `csv_parser`, `perflibs`,
-  `netcdf_cxx4`) and the `tula-matrix` gate that verifies each component
-  closure. Tula's own recipe repository holds the adapters that only Tula
-  components use: `tula-bitmask`, `tula-meta-enum`, `tula-clipp`,
-  `tula-grppi`. The version header records artifact identity only.
+  `netcdf_cxx4`). Tula tests each component closure itself
+  (`test-components`). Tula's own recipe repository holds the adapters
+  that only Tula components use: `tula-bitmask`, `tula-meta-enum`,
+  `tula-clipp`, `tula-grppi`. The version header records artifact identity
+  only.
 - **Kidscpp, Citlali** request the components they use with
   `find_package(tula ... COMPONENTS ...)` and the matching variants on their
   `tula` dependency.

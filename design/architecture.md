@@ -40,7 +40,7 @@ installed configuration, and records the enabled component's requirements.
 Components are declared after the components they require. All components
 are header-only interface targets.
 
-TulaCMake's `tula-matrix` gate compares the two statements: Spack's enabled
+`just test-components` compares the two statements: Spack's enabled
 variants for `tula+<component>` must equal the closure recorded in the
 installed `tulaComponents.json`.
 
@@ -77,13 +77,15 @@ the components it requires directly.
 recipe's `check` fails when a build configures no test.
 
 Each component has an installed consumer, `tests/<component>_consumer/`
-(`core` too); TulaCMake's `tula-matrix` gate runs one case per consumer. It
-installs `tula+<component>` alone, so the recipe's `requires()` edges are the
-only source of the other enabled components: an edge the recipe lacks fails
-the component's `tula_component()` check, and an edge only the recipe has
-fails the comparison with `tulaComponents.json`. It also
-configures `missing_component/` with a component the install lacks, and checks
-that a core-only `tula` has no library dependency.
+(`core` too); `just test-components` (`tests/run_component_tests.py`) runs
+one case per consumer against the activated development location: the case
+environment includes the location's `config` scope and installs into its own
+store. It installs `tula+<component>` alone, so the recipe's `requires()`
+edges are the only source of the other enabled components: an edge the
+recipe lacks fails the component's `tula_component()` check, and an edge
+only the recipe has fails the comparison with `tulaComponents.json`. It
+also configures `missing_component/` with a component the install lacks,
+and checks that a core-only `tula` has no library dependency.
 
 With `ecsv`, the build also compiles `examples/ecsv_reader` and adds
 `tula::ecsv_reader_real_tunes`, which reads real tune reports under

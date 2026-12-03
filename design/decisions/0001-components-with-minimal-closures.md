@@ -39,5 +39,5 @@ get pulled in and compiled".
   Ceres.
 * Good, because the edges are checked twice: by Spack before the build and
   by CMake in a plain build.
-* Bad, because each component closure needs its own gate case
-  (`tula-matrix` in TulaCMake), and a new component needs a new case.
+* Bad, because each component closure needs its own test case
+  (`test-components`), and a new component needs a new case.

@@ -18,18 +18,15 @@ target_link_libraries(my_target PRIVATE tula::ecsv)
 | [Components](docs/components.md) | choose, request and link components; capability macros; ECSV tables |
 | [Fitting](docs/fitting.md) | fit caller-defined models with Ceres |
 
-Build conventions, the `tula_deps::*` adapters, recipe rules and the
-acceptance gates are documented in
-[TulaCMake](https://github.com/toltec-astro/tula_cmake).
+Build conventions, the `tula_deps::*` adapters and recipe rules are
+documented in [TulaCMake](https://github.com/toltec-astro/tula_cmake).
 
 ## Development
 
-From an activated `tolteca_deploy` development location that lists this
-checkout as a development source:
+Run the tests from an activated `tolteca_deploy` development location that
+lists this checkout as a development source:
 
-```bash
-spack -e "$TOLTECA_CPP_ENV" install --test=root --overwrite tula
-```
-
-The component gate (`just tula-matrix`) runs from the sibling `tula_cmake`
-checkout, one case per component consumer in `tests/`.
+| Command | Tests |
+| --- | --- |
+| `just test` | installs Tula with its package tests in the location; the real tune-report test must run and pass (needs the sibling `tolteca_test_data` checkout) |
+| `just test-components` | installs each component alone (`tula+<component>`) against the location and checks its closure and installed consumer |
