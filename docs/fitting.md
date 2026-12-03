@@ -1,9 +1,9 @@
 # Fitting
 
 The `fitting` component (`tula::fitting`, header `<tula/ceres/fit.h>`) sets up
-and solves least-squares problems with Ceres 2.2 or later. You write the
-model equations; the helpers register parameters, add residuals and run the
-solver.
+and solves least-squares problems with Ceres 2.2 or a later 2.x release.
+You write the model equations; the helpers register parameters, add
+residuals and run the solver.
 
 ## Fit a model
 

@@ -63,8 +63,8 @@ The `openmp` variant enables OpenMP in `perflibs` and `grppi` and requires
 A model author fits caller-defined equations with Ceres without repeating the
 parameter, loss and solver setup in each model.
 
-- `tula::fitting` requires Ceres 2.2 or later and uses its `Ceres::ceres`
-  target directly.
+- `tula::fitting` requires Ceres 2.2 or a later 2.x release and uses its
+  `Ceres::ceres` target directly.
 - The caller owns the equations (templated residual functors) and the
   parameter storage. The helpers own no model class and no workflow policy.
 - A parameter block is registered once, with optional per-parameter initial

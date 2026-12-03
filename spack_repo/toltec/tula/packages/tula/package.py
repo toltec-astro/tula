@@ -70,20 +70,20 @@ class Tula(CMakePackage):
         when="+netcdf",
         type=("build", "link"),
     )
-    depends_on("tula-bitmask", when="+enum", type=("build", "link"))
-    depends_on("tula-meta-enum", when="+enum", type=("build", "link"))
-    depends_on("tula-clipp", when="+cli", type=("build", "link"))
+    depends_on("tula-bitmask@2019.02.19:", when="+enum", type=("build", "link"))
+    depends_on("tula-meta-enum@2020.06.15:", when="+enum", type=("build", "link"))
+    depends_on("tula-clipp@2021.05.05:", when="+cli", type=("build", "link"))
     depends_on(
-        "tula-perflibs+openmp",
+        "tula-perflibs@0.1:0+openmp",
         when="+perflibs+openmp",
         type=("build", "link"),
     )
     depends_on(
-        "tula-perflibs~openmp",
+        "tula-perflibs@0.1:0~openmp",
         when="+perflibs~openmp",
         type=("build", "link"),
     )
-    depends_on("tula-grppi", when="+grppi", type=("build", "link"))
+    depends_on("tula-grppi@2020.06.11:", when="+grppi", type=("build", "link"))
     depends_on("ceres-solver@2.2.0:2", when="+fitting", type=("build", "link"))
 
     def cmake_args(self) -> list[str]:

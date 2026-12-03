@@ -17,7 +17,7 @@ its build gets only their dependencies.
 | `cli` | typed command-line construction | `logging`, `enum`, Clipp |
 | `netcdf` | NetCDF type dispatch and scalar access | `eigen`, NetCDF C++4 |
 | `grppi` | sequential, native or OpenMP execution policy | `logging`, `enum`, `perflibs`, GrPPI |
-| `fitting` | least-squares fits with Ceres ([Fitting](fitting.md)) | `logging`, `eigen`, Ceres 2.2+ |
+| `fitting` | least-squares fits with Ceres ([Fitting](fitting.md)) | `logging`, `eigen`, Ceres 2.x (2.2 or later) |
 
 Enabling a component enables the components it requires. For example,
 `tula+ecsv` concretizes as `+logging +yaml +eigen +ecsv`, with every other
