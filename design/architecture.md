@@ -86,11 +86,12 @@ recipe lacks fails the component's `tula_component()` check, and an edge
 only the recipe has fails the comparison with `tulaComponents.json`. It
 also configures `missing_component/` with a component the install lacks,
 and checks that a core-only `tula` has no library dependency. The consumers
-configure outside a Spack build environment, with the compiler that Spack
-uses, without the caller's `CMAKE_PREFIX_PATH` and `PKG_CONFIG_PATH`, and
-with the `tula` prefix as the only prefix; `tests/check_packages_found.cmake`
-fails the configure step when a package the consumer found, Ceres's
-dependencies included, lies outside the case environment's prefixes.
+configure outside a Spack build environment, with the compiler and macOS
+target that Spack uses, without the caller's `CMAKE_PREFIX_PATH` and
+`PKG_CONFIG_PATH`, and with the `tula` prefix as the only prefix;
+`tests/check_packages_found.cmake` fails the configure step when a package
+the consumer found, Ceres's dependencies included, lies outside the case
+environment's prefixes.
 
 With `ecsv`, the build also compiles `examples/ecsv_reader` and adds
 `tula::ecsv_reader_real_tunes`, which reads real tune reports under

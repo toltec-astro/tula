@@ -185,14 +185,20 @@ class Runner:
     ) -> subprocess.CompletedProcess:
         """Configure a consumer of the install outside Spack's build environment.
 
-        The consumer gets the compiler Spack uses and only the install as
-        prefix, without the caller's ``CMAKE_PREFIX_PATH`` and
+        The consumer gets the compiler and macOS target Spack uses and only
+        the install as prefix, without the caller's ``CMAKE_PREFIX_PATH`` and
         ``PKG_CONFIG_PATH``. Its configure step fails if it finds a package
         outside the case environment's prefixes.
         """
         cxx = self._spack(
             environment, "build-env", "tula", "--", "printenv", "SPACK_CXX"
         )
+        # Spack sets the macOS target; Linux has none.
+        target = self._spack(
+            environment, "build-env", "tula", "--",
+            "sh", "-c", 'echo "${MACOSX_DEPLOYMENT_TARGET-}"',
+        ).stdout.strip()  # fmt: skip
+        target_defines = [f"-DCMAKE_OSX_DEPLOYMENT_TARGET={target}"] if target else []
         prefixes = self._spack(environment, "find", "--format", "{prefix}")
         env = dict(os.environ)
         env.pop("CMAKE_PREFIX_PATH", None)
@@ -201,6 +207,7 @@ class Runner:
             "cmake", "--fresh", "-S", str(source), "-B", str(build),
             "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
             f"-DCMAKE_CXX_COMPILER={cxx.stdout.strip()}",
+            *target_defines,
             f"-DCMAKE_PREFIX_PATH={prefix}",
             f"-DCMAKE_PROJECT_INCLUDE={self.tula / 'tests/check_packages_found.cmake'}",
             f"-DPACKAGE_PREFIXES_ALLOWED={';'.join(prefixes.stdout.splitlines())}",
