@@ -203,9 +203,10 @@ class Runner:
         env = dict(os.environ)
         env.pop("CMAKE_PREFIX_PATH", None)
         env.pop("PKG_CONFIG_PATH", None)
+        # CMake's default generator: every preset provides Make, none Ninja.
         return self._run(
             "cmake", "--fresh", "-S", str(source), "-B", str(build),
-            "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
+            "-DCMAKE_BUILD_TYPE=Release",
             f"-DCMAKE_CXX_COMPILER={cxx.stdout.strip()}",
             *target_defines,
             f"-DCMAKE_PREFIX_PATH={prefix}",
